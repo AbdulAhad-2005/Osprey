@@ -79,7 +79,7 @@ services:
       # host execution. If the named container isn't running, the backend falls
       # back to native automatically.
       KALI_CONTAINER: ${KALI_CONTAINER:-osprey-kali}
-      LLM_MODEL: ${LLM_MODEL:-gemini/gemini-3.5-flash}
+      LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_API_BASE: ${LLM_API_BASE:-}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-4096}

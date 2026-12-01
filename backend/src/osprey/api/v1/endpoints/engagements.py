@@ -20,6 +20,7 @@ from osprey.services.engagement_lifecycle import (
     delete_target_engagements_safely,
 )
 from osprey.services.engagement_store import ensure_target_graph_seed, get_engagement_store
+from osprey.services.engagement_transfer import export_engagement, import_engagement
 from osprey.services.fanout import enumerate_pending_sisters
 from osprey.services.fanout_assets import (
     FanoutAssetsRequest,
@@ -145,6 +146,30 @@ def read_engagement(engagement_id: str) -> EngagementResponse:
     if engagement is None:
         raise HTTPException(status_code=404, detail=f"Engagement not found: {engagement_id}")
     return _to_response(engagement)
+
+
+@router.get(
+    "/{engagement_id}/export",
+    summary="Export one engagement's full data as a portable JSON bundle",
+)
+def export_one_engagement(engagement_id: str) -> dict[str, Any]:
+    bundle = export_engagement(engagement_id)
+    if bundle is None:
+        raise HTTPException(status_code=404, detail=f"Engagement not found: {engagement_id}")
+    return bundle
+
+
+@router.post(
+    "/import",
+    summary="Import an engagement bundle from another install (/export's own output)",
+)
+def import_one_engagement(bundle: dict[str, Any]) -> dict[str, Any]:
+    try:
+        new_id = import_engagement(bundle)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    engagement = get_engagement_store().get(new_id)
+    return _to_response(engagement).model_dump() if engagement else {"id": new_id}
 
 
 @router.get(

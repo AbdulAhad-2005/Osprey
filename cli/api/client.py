@@ -207,6 +207,16 @@ class APIClient:
         resp.raise_for_status()
         return resp.json()
 
+    def export_engagement(self, engagement_id: str) -> dict[str, Any]:
+        resp = self._client.get(self._url(f"/api/v1/engagements/{engagement_id}/export"))
+        resp.raise_for_status()
+        return resp.json()
+
+    def import_engagement(self, bundle: dict[str, Any]) -> dict[str, Any]:
+        resp = self._client.post(self._url("/api/v1/engagements/import"), json=bundle)
+        resp.raise_for_status()
+        return resp.json()
+
     def execution_status(self) -> dict[str, Any]:
         """Ask the backend whether tools can actually run (docker/native) and if
         it's ready. Used by /scan --engine to fail fast with one clear error

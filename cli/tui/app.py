@@ -28,6 +28,7 @@ from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
+from textual.css.query import NoMatches
 from textual.widgets import Footer, Header, Input, OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 
@@ -160,7 +161,13 @@ class OspreyShell(App[int]):
         log = self.query_one("#log", RichLog)
         log.write(f"[green]✓ connected[/]  {base_url}" if reachable
                   else f"[red]✗ backend unreachable[/]  {base_url} — run [b]docker compose up -d[/]")
+        self._render_connection(reachable, reachable)
         self._refresh_tokens()
+
+    def _render_connection(self, reachable: bool, db_ready: bool) -> None:
+        backend = "[green]connected[/]" if reachable else "[red]unreachable[/]"
+        db = "[green]ready[/]" if (reachable and db_ready) else "[dim]—[/]" if reachable else "[red]unknown[/]"
+        self.query_one(Sidebar).set_connection(Text.from_markup(f"Backend  {backend}\nDB       {db}"))
 
     def _worker(self) -> None:
         builtins.input = self._tui_input  # handlers' input() -> modal
@@ -206,6 +213,12 @@ class OspreyShell(App[int]):
         while not self._stop.is_set():
             rt = self._runtime
             if rt is not None:
+                try:
+                    health = rt.health()
+                    reachable, db_ready = True, bool(health.get("ready"))
+                except Exception:
+                    reachable, db_ready = False, False
+                self.call_from_thread(self._render_connection, reachable, db_ready)
                 eid = rt.active_engagement_id
                 if eid and eid != last_eng:
                     last_eng = eid
@@ -342,7 +355,10 @@ class OspreyShell(App[int]):
             parts = ["[dim]idle[/]"]
         if depth:
             parts.append(f"[cyan]{depth} queued[/]")
-        self.query_one("#statusline", Static).update(Text.from_markup("  ·  ".join(parts)))
+        try:
+            self.query_one("#statusline", Static).update(Text.from_markup("  ·  ".join(parts)))
+        except NoMatches:
+            pass  # a subclassed compose() without #statusline must not crash the 0.1s tick loop
 
     # ---- input, completion, history ------------------------------------
     def on_input_submitted(self, event: Input.Submitted) -> None:

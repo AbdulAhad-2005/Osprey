@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -57,6 +58,8 @@ def handle_help(args: list[str], client: APIClient) -> None:
         ),
         "/engage list": "List all engagements",
         "/engage new <target>": "Create a new engagement",
+        "/engage export <id> [file.json]": "Export one engagement's full data to a portable JSON file",
+        "/engage import <file.json>": "Import an engagement bundle from another install, under a fresh id",
         "/engage set <id>": "Bind this session to an existing engagement",
         "/findings [keyword] [--all] [--flat]": (
             "Show findings, grouped by issue pattern (noise excluded; --all shows everything; --flat = one row per instance)"
@@ -325,8 +328,49 @@ def handle_engagements(args: list[str], client: APIClient) -> None:
             _bind_engagement(client, data)
         except Exception as exc:
             print_error(_api_error_text(exc))
+    elif args[0] == "export" and len(args) >= 2:
+        _export_engagement(args[1], args[2] if len(args) >= 3 else "", client)
+    elif args[0] == "import" and len(args) >= 2:
+        _import_engagement(args[1], client)
     else:
-        print_info("Usage: /engage list | /engage new <target> | /engage set <engagement_id>")
+        print_info(
+            "Usage: /engage list | new <target> | set <id> | "
+            "export <id> [file.json] | import <file.json>"
+        )
+
+
+def _export_engagement(engagement_id: str, path: str, client: APIClient) -> None:
+    import json
+
+    try:
+        bundle = client.export_engagement(engagement_id)
+    except Exception as exc:
+        print_error(_api_error_text(exc))
+        return
+    out = Path(path) if path else Path(f"{engagement_id}.osprey.json")
+    out.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+    rows = sum(len(v) for v in (bundle.get("tables") or {}).values())
+    print_success(f"Exported {engagement_id} ({rows} row(s)) -> {out}")
+
+
+def _import_engagement(path: str, client: APIClient) -> None:
+    import json
+
+    file = Path(path)
+    if not file.is_file():
+        print_error(f"No such file: {file}")
+        return
+    try:
+        bundle = json.loads(file.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        print_error(f"Could not read bundle: {exc}")
+        return
+    try:
+        data = client.import_engagement(bundle)
+    except Exception as exc:
+        print_error(_api_error_text(exc))
+        return
+    _bind_engagement(client, data)
 
 
 def _take_flag(args: list[str], flag: str) -> tuple[str | None, list[str]]:

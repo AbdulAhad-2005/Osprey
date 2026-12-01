@@ -15,7 +15,9 @@ class Sidebar(VerticalScroll):
     owns formatting and this stays a dumb view."""
 
     def compose(self) -> ComposeResult:
-        yield Label("Engagement", classes="s-title first")
+        yield Label("Connection", classes="s-title first")
+        yield Static("…", id="s_conn")
+        yield Label("Engagement", classes="s-title")
         yield Static("not bound", id="s_eng")
         yield Label("Phases", classes="s-title")
         yield Static("—", id="s_phases")
@@ -27,6 +29,9 @@ class Sidebar(VerticalScroll):
         yield Static("[dim]no LLM turn yet[/]", id="s_tokens")
         yield Label("Model", classes="s-title")
         yield Static("…", id="s_model")
+
+    def set_connection(self, value) -> None:
+        self.query_one("#s_conn", Static).update(value)
 
     def set_engagement(self, value) -> None:
         self.query_one("#s_eng", Static).update(value)
