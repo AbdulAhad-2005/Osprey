@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 
 from pydantic import Field
 from pydantic_settings import (
@@ -44,7 +44,26 @@ def get_dotenv_path() -> str:
 
 
 _DOTENV = _find_dotenv()
-_DOTENV_WRITE_LOCK = Lock()
+_DOTENV_WRITE_LOCK = RLock()
+
+
+_BARE_MODEL_PROVIDERS: tuple[tuple[str, str], ...] = (
+    ("gemini-", "google"),
+    ("gpt-", "openai"),
+    ("o1", "openai"),
+    ("o3", "openai"),
+    ("claude-", "anthropic"),
+    ("deepseek-", "deepseek"),
+    ("grok-", "xai"),
+)
+
+
+def model_provider(model: str) -> str:
+    """Read a prefixed provider or resolve a supported bare model name."""
+    name = model.strip().lower()
+    if "/" in name:
+        return name.split("/", 1)[0]
+    return next((provider for prefix, provider in _BARE_MODEL_PROVIDERS if name.startswith(prefix)), "")
 
 
 def set_dotenv_values(updates: dict[str, str]) -> str:
@@ -75,6 +94,8 @@ def _write_dotenv_values(updates: dict[str, str]) -> str:
         stripped = line.strip()
         if stripped and not stripped.startswith("#") and "=" in stripped:
             key = stripped.split("=", 1)[0].strip()
+            if key.startswith(("export ", "export\t")):
+                key = key.split(None, 1)[1]
             if key in encoded:
                 out.append(f"{key}={encoded[key]}")
                 remaining.pop(key, None)
@@ -197,3 +218,33 @@ def get_settings() -> Settings:
 
 def reload_settings() -> Settings:
     return get_settings()
+
+
+def validate_model_setting(value: str | None) -> str | None:
+    if value is not None and any(char in value for char in ("\r", "\n", "\x00")):
+        raise ValueError("Settings must contain a single line")
+    return value
+
+
+def update_model_settings(
+    *, model: str | None = None, api_key: str | None = None, api_base: str | None = None,
+) -> None:
+    """Keep a saved key scoped to its configured provider and API destination."""
+    for value in (model, api_key, api_base):
+        validate_model_setting(value)
+    with _DOTENV_WRITE_LOCK:
+        current = get_settings().llm
+        changes: dict[str, str] = {}
+        if model is not None:
+            changes["LLM_MODEL"] = model.strip()
+            if model_provider(model) != model_provider(current.model):
+                changes.update(LLM_API_KEY="", LLM_API_BASE="")
+        if api_base is not None:
+            base = api_base.strip()
+            changes["LLM_API_BASE"] = base
+            if base.rstrip("/") != current.api_base.strip().rstrip("/"):
+                changes["LLM_API_KEY"] = ""
+        if api_key is not None:
+            changes["LLM_API_KEY"] = api_key.strip().removeprefix("\ufeff").strip()
+        if changes:
+            set_dotenv_values(changes)

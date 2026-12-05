@@ -1,19 +1,42 @@
 """Configuration management endpoints."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field, field_validator
 
-from osprey.core.config import get_settings, reload_settings, set_dotenv_values
+from osprey.core.config import (
+    get_settings,
+    reload_settings,
+    update_model_settings,
+    validate_model_setting,
+)
 from osprey.services.llm_service import (
-    _provider_of,
     llm_configured,
     llm_configured_reason,
     reload_llm_service,
 )
 from osprey.services.tool_registry import reload_tool_availability
 
-router = APIRouter()
+
+class _SettingsRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def safe_handler(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                # Settings bodies can contain API keys, including invalid or nested values.
+                detail = [{field: error[field] for field in ("type", "loc", "msg")} for error in exc.errors()]
+                return JSONResponse({"detail": detail}, status_code=422)
+
+        return safe_handler
+
+
+router = APIRouter(route_class=_SettingsRoute)
 
 
 class LLMConfigUpdate(BaseModel):
@@ -30,9 +53,7 @@ class LLMConfigUpdate(BaseModel):
     @field_validator("model", "api_key", "api_base")
     @classmethod
     def single_line(cls, value: str | None) -> str | None:
-        if value is not None and any(c in value for c in ("\r", "\n", "\x00")):
-            raise ValueError("Settings must contain a single line")
-        return value
+        return validate_model_setting(value)
 
     @field_validator("model")
     @classmethod
@@ -85,22 +106,7 @@ def set_llm_config(update: LLMConfigUpdate) -> dict:
     This is the storage behind a Settings page: pick a provider/model, paste a
     key. Nothing here is multi-tenant — it configures the single local instance.
     """
-    env_updates: dict[str, str] = {}
-    current = get_settings().llm
-    current_provider = _provider_of(current.model)
-    new_provider = _provider_of(update.model) if update.model is not None else current_provider
-    provider_changed = update.model is not None and bool(new_provider) and (new_provider != current_provider)
-    # Never send one provider's saved credential to a different provider.
-    if provider_changed:
-        env_updates.update(LLM_API_KEY="", LLM_API_BASE="")
-    if update.model is not None:
-        env_updates["LLM_MODEL"] = update.model.strip()
-    if update.api_key is not None:
-        env_updates["LLM_API_KEY"] = update.api_key.strip()
-    if update.api_base is not None:
-        env_updates["LLM_API_BASE"] = update.api_base.strip()
-    if env_updates:
-        set_dotenv_values(env_updates)
+    update_model_settings(model=update.model, api_key=update.api_key, api_base=update.api_base)
     reload_settings()
     llm = reload_llm_service()
     return {

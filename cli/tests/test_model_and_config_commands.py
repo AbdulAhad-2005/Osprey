@@ -122,6 +122,29 @@ def test_handle_model_set_command(monkeypatch, tmp_path):
     assert "groq/llama-3.3-70b-versatile" in dotenv_file.read_text(encoding="utf-8")
 
 
+def test_handle_model_set_drops_key_when_api_destination_changes(monkeypatch, tmp_path):
+    dotenv_file = tmp_path / ".env"
+    dotenv_file.write_text(
+        "LLM_MODEL='openai/old'\nLLM_API_KEY='fixture-key'\nLLM_API_BASE='https://first.test/v1'\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("OSPREY_ENV_FILE", str(dotenv_file))
+    monkeypatch.setenv("LLM_MODEL", "openai/old")
+    monkeypatch.setenv("LLM_API_KEY", "fixture-key")
+    monkeypatch.setenv("LLM_API_BASE", "https://first.test/v1")
+    monkeypatch.setattr("cli.harness.get_runtime", lambda _: MagicMock())
+    client = MagicMock()
+    client.base_url = "http://127.0.0.1:9000"
+
+    handle_model(["set", "openai/new", "--base", "https://other.test/v1"], client)
+
+    assert os.environ["LLM_API_KEY"] == ""
+    assert "fixture-key" not in dotenv_file.read_text(encoding="utf-8")
+    assert client._client.post.call_args_list[0].kwargs["json"] == {
+        "model": "openai/new", "api_base": "https://other.test/v1",
+    }
+
+
 def test_handle_model_reload_command(monkeypatch, tmp_path):
     """Verify /model reload re-reads .env and triggers model reset."""
     dotenv_file = tmp_path / ".env"

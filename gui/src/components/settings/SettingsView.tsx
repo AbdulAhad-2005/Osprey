@@ -18,6 +18,7 @@ import {
   reloadConfig,
   setLlmConfig,
   type AgentStatus,
+  type BackendHealth,
   type LlmConfig,
   type ModelInfo,
 } from "@/lib/api";
@@ -29,7 +30,7 @@ export function SettingsView() {
   const [cfg, setCfg] = useState<LlmConfig | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [status, setStatus] = useState<AgentStatus | null>(null);
-  const [backendUp, setBackendUp] = useState<boolean | null>(null);
+  const [health, setHealth] = useState<BackendHealth | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Editable fields
@@ -55,7 +56,7 @@ export function SettingsView() {
     }
     if (m.status === "fulfilled") setModels(m.value);
     setStatus(s.status === "fulfilled" ? s.value : null);
-    setBackendUp(h.status === "fulfilled" ? !!h.value.ready : false);
+    setHealth(h.status === "fulfilled" ? h.value : null);
     setLoading(false);
   }
 
@@ -101,6 +102,9 @@ export function SettingsView() {
       setSaving(false);
     }
   }
+
+  const backendLabel = health?.ready ? "live" : health ? "not ready" : "offline";
+  const backendTone = health?.ready ? "text-ok" : health ? "text-warn" : "text-danger";
 
   return (
     <div className="h-full overflow-y-auto">
@@ -186,6 +190,7 @@ export function SettingsView() {
                 className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-[13px] text-ink placeholder:text-ink-faint focus:border-accent/60 focus:shadow-focus focus:outline-none"
               />
               {cfg?.has_custom_base && <button className="btn-ghost mt-1 text-xs" onClick={() => { setApiBase(""); setBaseChanged(true); }}>Use provider default URL</button>}
+              {cfg?.has_api_key && baseChanged && !apiKey.trim() && !removeKey && <p className="mt-2 text-xs text-warn">Changing the API URL clears the saved key. Enter a key for the new URL.</p>}
 
               <div className="mt-4 flex items-center gap-2">
                 <button onClick={save} disabled={saving || !cfg || !model.trim()} className="btn-primary">
@@ -218,13 +223,15 @@ export function SettingsView() {
               title="Backend & tools"
               icon={ServerCog}
               actions={
-                <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-medium", backendUp ? "text-ok" : "text-danger")}>
-                  <span className={cn("h-1.5 w-1.5 rounded-full", backendUp ? "bg-ok" : "bg-danger")} />
-                  {backendUp == null ? "—" : backendUp ? "live" : "offline"}
+                <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-medium", backendTone)}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                  {backendLabel}
                 </span>
               }
             >
               <dl className="mt-3 grid grid-cols-2 gap-3">
+                <Stat label="Backend version" value={health?.version || "—"} mono />
+                <Stat label="API contract" value={String(health?.api_contract_version ?? "—")} mono />
                 <Stat label="Active model" value={status?.model_active ? status.model : "—"} mono />
                 <Stat label="Tools available" value={status ? String(status.tools_available) : "—"} />
                 <Stat label="Max agent turns" value={cfg ? String(cfg.max_agent_turns) : "—"} />

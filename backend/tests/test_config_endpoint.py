@@ -58,7 +58,7 @@ def test_set_llm_config_preserves_key_for_same_provider(monkeypatch, tmp_path):
     def mock_set_dotenv(updates):
         written_updates.update(updates)
 
-    monkeypatch.setattr("osprey.api.v1.endpoints.config.set_dotenv_values", mock_set_dotenv)
+    monkeypatch.setattr("osprey.core.config.set_dotenv_values", mock_set_dotenv)
     monkeypatch.setattr("osprey.api.v1.endpoints.config.reload_settings", lambda: None)
     mock_llm_service = MagicMock()
     mock_llm_service.settings.model = "gpt-4o-mini"
@@ -70,7 +70,7 @@ def test_set_llm_config_preserves_key_for_same_provider(monkeypatch, tmp_path):
 
     current_settings = Settings()
     current_settings.llm = LLMSettings(model="openai/gpt-4o", api_key="sk-proj-existing")
-    monkeypatch.setattr("osprey.api.v1.endpoints.config.get_settings", lambda: current_settings)
+    monkeypatch.setattr("osprey.core.config.get_settings", lambda: current_settings)
 
     # Change to gpt-4o-mini (bare name, same OpenAI provider)
     payload = LLMConfigUpdate(model="gpt-4o-mini")
@@ -87,7 +87,7 @@ def test_set_llm_config_clears_credentials_when_switching_providers(monkeypatch,
     def mock_set_dotenv(updates):
         written_updates.update(updates)
 
-    monkeypatch.setattr("osprey.api.v1.endpoints.config.set_dotenv_values", mock_set_dotenv)
+    monkeypatch.setattr("osprey.core.config.set_dotenv_values", mock_set_dotenv)
     monkeypatch.setattr("osprey.api.v1.endpoints.config.reload_settings", lambda: None)
     mock_llm_service = MagicMock()
     mock_llm_service.settings.model = "groq/llama-3.3-70b-versatile"
@@ -99,7 +99,7 @@ def test_set_llm_config_clears_credentials_when_switching_providers(monkeypatch,
 
     current_settings = Settings()
     current_settings.llm = LLMSettings(model="openai/gpt-4o", api_key="sk-proj-existing")
-    monkeypatch.setattr("osprey.api.v1.endpoints.config.get_settings", lambda: current_settings)
+    monkeypatch.setattr("osprey.core.config.get_settings", lambda: current_settings)
 
     # Switch to Groq without supplying a key yet
     payload = LLMConfigUpdate(model="groq/llama-3.3-70b-versatile")

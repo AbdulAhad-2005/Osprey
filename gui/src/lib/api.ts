@@ -21,12 +21,12 @@ function url(path: string): string {
   return `${API_BASE}${path}`;
 }
 
-async function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
+async function getJSON<T>(path: string, init?: RequestInit, expectedStatus?: number): Promise<T> {
   const res = await fetch(url(path), {
     ...init,
     headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
   });
-  if (!res.ok) {
+  if (!res.ok && res.status !== expectedStatus) {
     const body = await res.text().catch(() => "");
     let detailMessage = "";
     if (body) {
@@ -61,8 +61,18 @@ export class ApiError extends Error {
 
 /* --- Health / engagements ------------------------------------------------ */
 
-export async function getHealth(): Promise<{ ready: boolean; service?: string }> {
-  return getJSON("/health");
+export interface BackendHealth {
+  ready: boolean;
+  service?: string;
+  status?: string;
+  version?: string;
+  api_contract_version?: number;
+}
+
+export async function getHealth(): Promise<BackendHealth> {
+  const health = await getJSON<BackendHealth>("/health", { cache: "no-store" }, 503);
+  if (typeof health?.ready !== "boolean") throw new Error("Invalid backend health response");
+  return health;
 }
 
 export async function listEngagements(): Promise<Engagement[]> {

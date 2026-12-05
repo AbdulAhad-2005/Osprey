@@ -198,16 +198,10 @@ def handle_model(args: list[str], client: APIClient) -> None:
         new_model = rest[0].strip()
         new_key = rest[1].strip() if len(rest) > 1 else None
 
-        # 1. Persist directly to project .env so the live file is always updated
-        updates: dict[str, str] = {"LLM_MODEL": new_model}
-        if new_key is not None:
-            updates["LLM_API_KEY"] = new_key
-        if custom_base is not None:
-            updates["LLM_API_BASE"] = custom_base
         try:
-            from osprey.core.config import set_dotenv_values
+            from osprey.core.config import update_model_settings
 
-            set_dotenv_values(updates)
+            update_model_settings(model=new_model, api_key=new_key, api_base=custom_base)
         except Exception as exc:
             print_error(f"Failed to update .env: {exc}")
             return
@@ -223,20 +217,13 @@ def handle_model(args: list[str], client: APIClient) -> None:
         except Exception:
             pass
 
-        # 3. Synchronize in-memory process environment
-        os.environ["LLM_MODEL"] = new_model
-        if new_key is not None:
-            os.environ["LLM_API_KEY"] = new_key
-        if custom_base is not None:
-            os.environ["LLM_API_BASE"] = custom_base
-
         from cli.harness import get_runtime
 
         get_runtime(client).reload_model()
         _reload_backend_config(client)
 
         print_success(f"Model updated to: {new_model}")
-        has_key = bool(new_key or os.getenv("LLM_API_KEY"))
+        has_key = bool(clean_env_value("LLM_API_KEY"))
         print_info(f"API Key:  {'configured' if has_key else 'none (not required for local models)'}")
         if custom_base or os.getenv("LLM_API_BASE"):
             print_info(f"API Base: {custom_base or os.getenv('LLM_API_BASE')}")

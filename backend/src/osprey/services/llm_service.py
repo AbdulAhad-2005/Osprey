@@ -18,15 +18,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import re
 from typing import Any
 
 import litellm
+from agent_core.llm import ensure_mcp_compatibility
 from litellm import acompletion
 
-from agent_core.llm import ensure_mcp_compatibility
-from osprey.core.config import LLMSettings, get_settings
+from osprey.core.config import LLMSettings, get_settings, model_provider
 
 ensure_mcp_compatibility()
 
@@ -36,9 +35,7 @@ logger = logging.getLogger(__name__)
 # LiteLLM global configuration
 # ---------------------------------------------------------------------------
 
-# Do NOT set litellm.api_key globally — it defaults to OpenAI and breaks
-# other providers. Instead, we pass api_key per-call and/or set
-# provider-specific env vars (GROQ_API_KEY, DEEPSEEK_API_KEY, etc.)
+# Credentials and custom endpoints belong to each service instance and request.
 litellm.drop_params = True
 litellm.modify_params = True
 litellm.suppress_debug_info = True
@@ -89,49 +86,6 @@ KNOWN_MODELS: list[dict[str, str]] = [
     {"name": "ollama/mistral", "provider": "ollama", "description": "Mistral (local)"},
 ]
 
-# Provider prefix -> LiteLLM env var name.
-# LiteLLM reads these env vars automatically to route API calls.
-# We set them from LLM_API_KEY so users only need one key in .env.
-_PROVIDER_ENV_VAR: dict[str, str] = {
-    "openai": "OPENAI_API_KEY",
-    "anthropic": "ANTHROPIC_API_KEY",
-    "google": "GEMINI_API_KEY",
-    "gemini": "GEMINI_API_KEY",
-    "deepseek": "DEEPSEEK_API_KEY",
-    "groq": "GROQ_API_KEY",
-    "xai": "XAI_API_KEY",
-    "grok": "XAI_API_KEY",
-    "bedrock": "AWS_ACCESS_KEY_ID",       # uses AWS creds, not a single key
-    "vertex_ai": "GOOGLE_APPLICATION_CREDENTIALS",
-}
-
-# Bare model names (no "provider/" prefix) we can unambiguously attribute to a
-# provider, so they still get key wiring and runtime-dependency checks. Unknown
-# bare names are left alone (custom api_base setups).
-_BARE_MODEL_PROVIDERS: tuple[tuple[str, str], ...] = (
-    ("gemini-", "google"),
-    ("gpt-", "openai"),
-    ("o1", "openai"),
-    ("o3", "openai"),
-    ("claude-", "anthropic"),
-    ("deepseek-", "deepseek"),
-    ("grok-", "xai"),
-)
-
-
-def _provider_of(model: str) -> str:
-    """Provider of a model id: explicit prefix ('groq/compound-mini' → 'groq'),
-    or inferred from a bare name ('gemini-2.5-flash' → 'google') so bare names
-    get the same key wiring and dependency checks as prefixed ones."""
-    if "/" in model:
-        return model.split("/")[0].lower()
-    bare = (model or "").lower()
-    for prefix, provider in _BARE_MODEL_PROVIDERS:
-        if bare.startswith(prefix):
-            return provider
-    return ""
-
-
 # Provider -> Python packages litellm must be able to import to serve it.
 # Key presence alone does NOT make a provider usable: a model that routes to a
 # provider whose runtime deps aren't installed crashes opaquely on the first
@@ -167,7 +121,7 @@ def _is_model_configured(settings: LLMSettings) -> bool:
     Key presence alone is not usability — an unrunnable provider must fail
     once, up front, before a job slot is wasted.
 
-    An empty settings.model (never set) or one _provider_of can't resolve to
+    An empty settings.model (never set) or one model_provider can't resolve to
     any known provider — the literal, un-substituted ".env.example"
     placeholder "<llm-model-name>" being the exact real-world case this
     covers — must fail this check too: _missing_runtime_deps("") looks up
@@ -180,7 +134,7 @@ def _is_model_configured(settings: LLMSettings) -> bool:
     """
     if not (settings.model or "").strip():
         return False
-    provider = _provider_of(settings.model)
+    provider = model_provider(settings.model)
     if not provider:
         return False
     if provider == "ollama":
@@ -207,7 +161,7 @@ def llm_configured_reason() -> str:
     """Precise reason the backend LLM is not usable ("" when it is) — so the
     failure message says what to fix, not just that something is wrong."""
     settings = get_settings().llm
-    provider = _provider_of(settings.model)
+    provider = model_provider(settings.model)
     if provider == "ollama":
         if settings.api_base or settings.api_key:
             return ""
@@ -257,42 +211,6 @@ class LLMService:
 
     def __init__(self, settings: LLMSettings | None = None) -> None:
         self._settings = settings or get_settings().llm
-        self._configure_provider()
-
-    def _configure_provider(self) -> None:
-        """Set up API keys and base URLs for the configured provider.
-
-        LiteLLM routes to the correct provider based on the model prefix
-        (e.g. 'groq/...' -> Groq, 'deepseek/...' -> DeepSeek).
-
-        We set the provider-specific env var so LiteLLM picks it up
-        automatically. We also set litellm.api_key as a fallback, but
-        the per-call api_key argument takes priority.
-        """
-        model = self._settings.model
-        api_key = self._settings.api_key
-        api_base = self._settings.api_base
-
-        if not api_key:
-            return
-
-        # Extract provider: explicit prefix, or inferred from a bare model name.
-        provider = _provider_of(model)
-
-        # Set provider-specific env var (this is how LiteLLM discovers keys)
-        env_var = _PROVIDER_ENV_VAR.get(provider, "")
-        if env_var:
-            os.environ[env_var] = api_key
-            logger.info("Set env %s for provider %s", env_var, provider)
-
-        # Also set litellm.api_key as a fallback for unknown providers
-        # Per-call api_key in complete() takes priority over this
-        litellm.api_key = api_key
-
-        # Set custom base URL if provided
-        if api_base:
-            litellm.api_base = api_base
-            os.environ[f"{provider.upper()}_API_BASE"] = api_base
 
     @property
     def model(self) -> str:
@@ -367,8 +285,7 @@ class LLMService:
             if tool_choice:
                 args["tool_choice"] = tool_choice
 
-        # Always pass api_key per-call — this overrides litellm.api_key
-        # and ensures the correct provider gets the key, not just OpenAI.
+        # Use this request's configured credential, without changing provider defaults.
         if self._settings.api_key:
             args["api_key"] = self._settings.api_key
 
