@@ -11,7 +11,9 @@ from osprey.core import config
 def test_dotenv_round_trip_and_duplicate_definitions(tmp_path, monkeypatch):
     env = tmp_path / ".env"
     env.write_text("# preserved\nLLM_API_KEY=old\nLLM_API_KEY=duplicate\nUNRELATED=yes\n")
-    monkeypatch.setattr(config, "_DOTENV", str(env))
+    monkeypatch.setenv("OSPREY_ENV_FILE", str(env))
+    monkeypatch.setenv("LLM_API_KEY", "old")
+    monkeypatch.setenv("LLM_API_BASE", "")
     value = "a # b'c\\d"
     config.set_dotenv_values({"LLM_API_KEY": value, "LLM_API_BASE": ""})
     assert dotenv_values(env)["LLM_API_KEY"] == value

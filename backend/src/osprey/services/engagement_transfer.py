@@ -13,9 +13,7 @@ asset_edges, observation_occurrences, recovery_observations,
 surface_expansion, tool_coverage) drop their original id so the target DB
 assigns its own — nothing else references those ids, so no further remapping
 is needed (verified against the schema's actual FKs). Content-addressed
-varchar ids (findings/observations/...) are kept as-is; collision risk across
-two independently-generated databases is low and out of scope for this
-first version.
+varchar ids (findings/observations/...) are regenerated to avoid collisions.
 """
 
 from __future__ import annotations
@@ -24,7 +22,7 @@ import datetime
 import secrets
 from typing import Any
 
-from sqlalchemy import Table, insert, select
+from sqlalchemy import Date, DateTime, Table, insert, select
 from sqlalchemy.orm import Session
 
 from osprey.db.base import Base
@@ -63,9 +61,9 @@ _FK_REMAP = {  # (table, fk_column) -> id-source table
 
 def _engagement_tables() -> dict[str, Table]:
     return {
-        name: table
-        for name, table in Base.metadata.tables.items()
-        if name != "engagements" and "engagement_id" in table.columns
+        table.name: table
+        for table in Base.metadata.sorted_tables
+        if table.name != "engagements" and "engagement_id" in table.columns
     }
 
 
@@ -73,6 +71,26 @@ def _to_jsonable(value: Any) -> Any:
     if isinstance(value, (datetime.datetime, datetime.date)):
         return value.isoformat()
     return value
+
+
+def _restore_temporal_columns(table: Table, row: dict[str, Any]) -> None:
+    for column in table.columns:
+        value = row.get(column.name)
+        if not isinstance(value, str):
+            continue
+        try:
+            if isinstance(column.type, DateTime):
+                timestamp = datetime.datetime.fromisoformat(value)
+                if column.type.timezone:
+                    # SQLite exports these columns as naive UTC and drops offsets on insert.
+                    if timestamp.tzinfo is None:
+                        timestamp = timestamp.replace(tzinfo=datetime.UTC)
+                    timestamp = timestamp.astimezone(datetime.UTC)
+                row[column.name] = timestamp
+            elif isinstance(column.type, Date):
+                row[column.name] = datetime.date.fromisoformat(value)
+        except (ValueError, OverflowError) as exc:
+            raise ValueError(f"Invalid ISO date or timestamp for {table.name}.{column.name}") from exc
 
 
 def export_engagement(engagement_id: str) -> dict[str, Any] | None:
@@ -86,9 +104,10 @@ def export_engagement(engagement_id: str) -> dict[str, Any] | None:
 
         tables: dict[str, list[dict[str, Any]]] = {}
         for name, table in _engagement_tables().items():
-            rows = db.execute(select(table).where(table.c.engagement_id == engagement_id)).mappings().all()
+            result = db.execute(select(table).where(table.c.engagement_id == engagement_id))
+            rows = [{key: _to_jsonable(value) for key, value in row.items()} for row in result.mappings()]
             if rows:
-                tables[name] = [{k: _to_jsonable(v) for k, v in dict(r).items()} for r in rows]
+                tables[name] = rows
 
         return {
             "bundle_version": BUNDLE_VERSION,
@@ -111,8 +130,6 @@ def import_engagement(bundle: dict[str, Any]) -> str:
     try:
         slug = _slugify_target(str(source["target"]))
         new_id = _next_engagement_id(db, slug)
-        old_id = source["id"]
-
         source["id"] = new_id
         source.pop("created_at", None)  # let the DB default stamp import time
         source.pop("updated_at", None)
@@ -131,13 +148,14 @@ def import_engagement(bundle: dict[str, Any]) -> str:
                 for row in rows if row.get("id")
             }
 
-        for name, rows in bundle_tables.items():
-            table = tables.get(name)
-            if table is None or not rows:  # schema moved on since export, or empty — skip, don't fail the whole import
+        for name, table in tables.items():
+            rows = bundle_tables.get(name)
+            if not rows:
                 continue
             payload = []
             for row in rows:
                 row = dict(row)
+                _restore_temporal_columns(table, row)
                 row["engagement_id"] = new_id
                 if name in _AUTOINCREMENT_TABLES:
                     row.pop("id", None)

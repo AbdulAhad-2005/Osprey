@@ -45,7 +45,6 @@ from osprey.schemas.engagement import (
 logger = logging.getLogger(__name__)
 
 _TARGET_SLUG_RE = re.compile(r"[^a-z0-9]+")
-_TRAILING_DIGITS_RE = re.compile(r"^(?P<slug>.+?)(?P<n>\d+)$")
 
 
 def _slugify_target(target: str) -> str:
@@ -73,9 +72,9 @@ def _next_engagement_id(db: Session, slug: str) -> str:
     ).all()
     highest = 0
     for existing_id in rows:
-        m = _TRAILING_DIGITS_RE.match(existing_id)
-        if m and m.group("slug") == slug:
-            highest = max(highest, int(m.group("n")))
+        suffix = existing_id.removeprefix(slug)
+        if suffix != existing_id and suffix.isascii() and suffix.isdecimal():
+            highest = max(highest, int(suffix))
     return f"{slug}{highest + 1}"
 
 
