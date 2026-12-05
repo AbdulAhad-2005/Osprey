@@ -38,13 +38,11 @@ venv_python() {
 ensure_venv() {
   local existing; existing="$(venv_python)"
   if [ -n "$existing" ]; then
-    if local_venv_python_is_wrong "$existing"; then
-      echo "==> The existing .venv's Python doesn't match what this build's precompiled runtime needs."
-      echo "    Recreating .venv with a matching interpreter..."
-      rm -rf .venv
-    else
-      return 0  # already created and matches (e.g. re-running setup.sh, or set up via a .ps1)
+    if osprey_python_supported "$existing"; then
+      return 0
     fi
+    echo "The existing .venv needs a working Python 3.11 or newer. Move it aside and rerun setup." >&2
+    return 1
   fi
 
   local target_py; target_py="$(resolve_local_venv_python)" || exit 1

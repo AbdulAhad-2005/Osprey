@@ -10,7 +10,7 @@ Deterministic recon/vuln loop as the baseline, an optional LLM layer for judgmen
 FastAPI backend, MCP gateway, interactive CLI, and a web Operator Console.
 
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](backend/pyproject.toml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](backend/pyproject.toml)
 [![Kali image](https://img.shields.io/github/actions/workflow/status/AbdulAhad-2005/osprey/build-kali-image.yml?branch=main&label=kali%20image)](https://github.com/AbdulAhad-2005/osprey/actions/workflows/build-kali-image.yml)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
@@ -70,6 +70,9 @@ All three write the same `.env` (copy `.env.example` → `.env` and set
 `LLM_MODEL` + `LLM_API_KEY` — any LiteLLM provider: OpenAI, Anthropic, Gemini,
 Groq, DeepSeek, Ollama, …). The wizard above does this for you; the sections
 below are what to do by hand, and what each path actually runs.
+
+The Docker backend includes its own Python. Native setup uses Python 3.11 or
+newer and reuses an existing compatible `.venv`.
 
 | | Docker needed | Tools | Best for |
 |---|---|---|---|

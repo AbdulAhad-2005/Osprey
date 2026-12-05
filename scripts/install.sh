@@ -201,13 +201,6 @@ MCP_DEPS_OK=1
 CLI_DEPS_OK=1
 GUI_DEPS_OK=1
 
-# A downstream build that ships PyArmor-obfuscated code (pyarmor_runtime_*
-# directories at the repo root — never present in this public, plain-source
-# checkout) bakes in a single Python minor version; local-host mode needs a
-# matching interpreter, Docker mode doesn't (the image pins its own). See
-# lib_local_python.sh (sourced above) for how that interpreter gets resolved
-# or provisioned — this file never needs to know the exact version.
-
 # scripts/osprey is a smart launcher: it execs into the backend container via
 # `docker exec` when it's running, else falls back to the local .venv — so a
 # bare `osprey` works for both Docker and local setups without the user
@@ -251,12 +244,6 @@ ensure_cli_python() {
   fi
 
   local py; py="$(venv_python_path)"
-  if [ -n "$py" ] && local_venv_python_is_wrong "$py"; then
-    warn "The existing .venv's Python doesn't match what this build's precompiled runtime needs."
-    info "Recreating .venv with a matching interpreter..."
-    rm -rf "$ROOT_DIR/.venv"
-    py=""
-  fi
   if [ -z "$py" ]; then
     local venv_py; venv_py="$(resolve_local_venv_python)" || {
       warn "Could not find or provision a Python interpreter for the ${BRAND} CLI."
@@ -295,12 +282,6 @@ ensure_mcp_python() {
   fi
 
   local py; py="$(venv_python_path)"
-  if [ -n "$py" ] && local_venv_python_is_wrong "$py"; then
-    warn "The existing .venv's Python doesn't match what this build's precompiled runtime needs."
-    info "Recreating .venv with a matching interpreter..."
-    rm -rf "$ROOT_DIR/.venv"
-    py=""
-  fi
   if [ -n "$py" ] && "$py" -c "import httpx, mcp" >/dev/null 2>&1; then
     return 0  # already usable
   fi
@@ -387,25 +368,20 @@ else
   muted "             or pick option 3 (Fully Local) now, which doesn't need Docker at all."
 fi
 
-if command -v python3 >/dev/null 2>&1; then
+if detected_python="$(resolve_local_venv_python 2>/dev/null)"; then
   PYTHON3_DETECTED=1
-  ok "python3      $(python3 --version 2>&1 | awk '{print $2}')"
-  if python3 -m venv --help >/dev/null 2>&1; then
+  ok "python       $("$detected_python" --version 2>&1)"
+  if "$detected_python" -m venv --help >/dev/null 2>&1; then
     PYTHON3_VENV_OK=1
   else
-    warn "python3's venv module isn't available — only needed for Fully Local mode (option 3)"
+    warn "Python's venv module is missing. Local setup needs it."
     muted "             Install it, e.g.: sudo apt install python3-venv  (Debian/Ubuntu/Kali)"
   fi
-  if python3 -m pip --version >/dev/null 2>&1; then
-    ok "pip          $(python3 -m pip --version 2>/dev/null | awk '{print $2}')"
-  else
-    warn "pip          not found for python3 — only needed for Fully Local mode (option 3)"
-    muted "             Install it, e.g.: sudo apt install python3-pip  (Debian/Ubuntu/Kali)"
+  if ! "$detected_python" -m pip --version >/dev/null 2>&1; then
+    warn "pip          not found for the selected Python"
   fi
 else
-  warn "python3      not found — only needed for Fully Local mode (option 3 below) and the CLI"
-  muted "             Install Python 3.12+ from https://www.python.org/downloads/, then re-run —"
-  muted "             or pick Full/Lean Docker mode (1/2) instead, which bundles its own Python."
+  warn "Python 3.11 or newer was not found. Docker mode provides its own Python."
 fi
 
 if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then

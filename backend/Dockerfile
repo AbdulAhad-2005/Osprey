@@ -80,6 +80,9 @@ RUN pip install --no-cache-dir \
        requests dnspython "tldextract>=5.0,<6.0" beautifulsoup4 pyyaml openpyxl \
        google-generativeai
 
+COPY backend/alembic.ini /app/alembic.ini
+COPY backend/alembic /app/alembic
+
 EXPOSE 9000
 
 CMD ["uvicorn", "osprey.main:app", "--host", "0.0.0.0", "--port", "9000", "--reload"]

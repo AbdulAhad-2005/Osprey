@@ -161,11 +161,6 @@ function Resolve-McpPython {
         return
     }
     $py = "$RootDir\.venv\Scripts\python.exe"
-    if ((Test-Path $py) -and (Test-LocalVenvPythonIsWrong $py)) {
-        Write-WarnItem "The existing .venv's Python doesn't match what this build's precompiled runtime needs."
-        Write-Step "Recreating .venv with a matching interpreter..."
-        Remove-Item -Recurse -Force "$RootDir\.venv" -ErrorAction SilentlyContinue
-    }
     if (Test-Path $py) {
         # try/catch: PS5.1 promotes native stderr to a terminating error under EAP=Stop.
         try { & $py -c "import httpx, mcp" 2>$null } catch { }
@@ -190,13 +185,6 @@ function Resolve-McpPython {
 
 $cliDepsOk = $true
 $guiDepsOk = $true
-
-# A downstream build that ships PyArmor-obfuscated code (pyarmor_runtime_*
-# directories at the repo root — never present in this public, plain-source
-# checkout) bakes in a single Python minor version; local-host mode needs a
-# matching interpreter, Docker mode doesn't (the image pins its own). See
-# lib_local_python.ps1 (dot-sourced above) for how that interpreter gets
-# resolved or provisioned — this file never needs to know the exact version.
 
 # scripts\osprey.cmd/.ps1 is a smart launcher: it execs into the backend
 # container via `docker exec` when it's running, else falls back to the
@@ -232,11 +220,6 @@ function Ensure-CliPython {
         return
     }
     $py = "$RootDir\.venv\Scripts\python.exe"
-    if ((Test-Path $py) -and (Test-LocalVenvPythonIsWrong $py)) {
-        Write-WarnItem "The existing .venv's Python doesn't match what this build's precompiled runtime needs."
-        Write-Step "Recreating .venv with a matching interpreter..."
-        Remove-Item -Recurse -Force "$RootDir\.venv" -ErrorAction SilentlyContinue
-    }
     if (-not (Test-Path $py)) {
         $sys = Resolve-LocalVenvPython
         if (-not $sys) {
@@ -289,7 +272,6 @@ Write-Host "Re-running this wizard is always safe and preserves existing work.`n
 # actually needs and tells you exactly what to install if it's missing.
 $dockerDetected = $false
 $dockerDaemonUp = $false
-$python312Detected = $false
 $nodeDetected = $false
 
 Write-Header "Checking your environment"
@@ -319,19 +301,11 @@ if ($dockerCmd) {
     Write-Muted "or pick option 3 (Fully Local) now, which doesn't need Docker at all."
 }
 
-foreach ($cand in @("python.exe", "python3.exe", "py.exe")) {
-    $c = Get-Command $cand -ErrorAction SilentlyContinue
-    if ($c) {
-        try { $pyVerOut = (& $c.Source --version 2>&1) } catch { $pyVerOut = "" }
-        if ($pyVerOut -match "3\.12") { $python312Detected = $true }
-        Write-Success "python       $pyVerOut"
-        break
-    }
-}
-if (-not $c) {
-    Write-WarnItem "python       not found - only needed for Fully Local mode (option 3 below) and the CLI"
-    Write-Muted "Install Python 3.12+ from https://www.python.org/downloads/, then re-run -"
-    Write-Muted "or pick Full/Lean Docker mode (1/2) instead, which bundles its own Python."
+$detectedPython = Resolve-LocalVenvPython
+if ($detectedPython) {
+    Write-Success "python       $(& $detectedPython --version)"
+} else {
+    Write-WarnItem "Python 3.11 or newer was not found. Docker mode provides its own Python."
 }
 
 $nodeCmdFound = Get-Command node -ErrorAction SilentlyContinue
@@ -375,10 +349,10 @@ Write-Host "  2) Lean Docker (Custom Tools Container) " -ForegroundColor White -
 Write-Host $dockerTagText -ForegroundColor $dockerTagColor
 Write-Muted "Postgres & Backend in Docker; tools executed via your own existing container."
 
-if ($python312Detected) {
+if ($detectedPython) {
     $localTagText = "[python3 detected]"; $localTagColor = "Green"
 } else {
-    $localTagText = "[python3 NOT detected or not 3.12]"; $localTagColor = "Red"
+    $localTagText = "[supported Python not detected]"; $localTagColor = "Red"
 }
 Write-Host "  3) Fully Local, No Docker (Self-contained / SQLite) " -ForegroundColor White -NoNewline
 Write-Host $localTagText -ForegroundColor $localTagColor

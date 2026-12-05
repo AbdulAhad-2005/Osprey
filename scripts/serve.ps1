@@ -8,8 +8,6 @@
 $ErrorActionPreference = "Stop"
 $RootDir = Join-Path $PSScriptRoot ".."
 Set-Location $RootDir
-$RootDir = (Get-Location).Path
-. (Join-Path $PSScriptRoot "lib_local_python.ps1")
 
 $venvPython = ".\.venv\Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
@@ -18,14 +16,8 @@ if (-not (Test-Path $venvPython)) {
     exit 1
 }
 
-if (Test-LocalVenvPythonIsWrong (Resolve-Path $venvPython).Path) {
-    Write-Host "This .venv's Python doesn't match what this build's precompiled runtime needs." -ForegroundColor Red
-    Write-Host "Re-run the setup wizard to fix it:  powershell -ExecutionPolicy Bypass -File scripts\setup.ps1" -ForegroundColor White
-    exit 1
-}
-
 # Distinguish "genuinely not installed yet" from "installed, but the import
-# itself failed" (e.g. a PyArmor runtime/Python mismatch) — the latter used
+# itself failed" — the latter used
 # to get misreported as "not installed", sending people in circles
 # reinstalling something that wasn't the actual problem.
 # try/catch: PS5.1 promotes native stderr to a terminating error under EAP=Stop.

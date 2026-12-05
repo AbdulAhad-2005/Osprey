@@ -7,7 +7,7 @@ name = "osprey-backend"
 version = "0.1.0"
 description = "Backend services for the autonomous AI pentesting platform"
 license = {text = "AGPL-3.0-or-later"}
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 dependencies = [
     "alembic>=1.13,<2.0",
     "fastapi>=0.115,<1.0",

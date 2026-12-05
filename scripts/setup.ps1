@@ -9,19 +9,20 @@ $ErrorActionPreference = "Stop"
 
 $RootDir = Join-Path $PSScriptRoot ".."
 Set-Location $RootDir
-$RootDir = (Get-Location).Path
 . (Join-Path $PSScriptRoot "lib_local_python.ps1")
 
 $venvPython = ".\.venv\Scripts\python.exe"
-if ((Test-Path $venvPython) -and (Test-LocalVenvPythonIsWrong (Resolve-Path $venvPython).Path)) {
-    Write-Host "The existing .venv's Python doesn't match what this build's precompiled runtime needs." -ForegroundColor Yellow
-    Write-Host "Recreating .venv with a matching interpreter..." -ForegroundColor Cyan
-    Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
+if ((Test-Path $venvPython) -and -not (Test-OspreyPython $venvPython)) {
+    Write-Host "The existing .venv needs a working Python 3.11 or newer. Move it aside and rerun setup." -ForegroundColor Red
+    exit 1
 }
 
 if (-not (Test-Path ".venv")) {
     $pyExe = Resolve-LocalVenvPython
-    if (-not $pyExe) { exit 1 }
+    if (-not $pyExe) {
+        Write-Host "Python 3.11 or newer was not found. Install a supported Python, or use Docker." -ForegroundColor Red
+        exit 1
+    }
     Write-Host "Using Python: $pyExe" -ForegroundColor Cyan
     Write-Host "Creating .venv virtual environment..." -ForegroundColor Cyan
     & $pyExe -m venv .venv
@@ -29,20 +30,17 @@ if (-not (Test-Path ".venv")) {
 if (-not (Test-Path $venvPython)) {
     Write-Host ""
     Write-Host "Virtual environment creation failed (.venv\Scripts\python.exe not found)." -ForegroundColor Red
-    Write-Host "This usually means:" -ForegroundColor Yellow
-    Write-Host "  - the Python you have is the Microsoft Store app (its venv support is" -ForegroundColor Yellow
-    Write-Host "    sandboxed/unreliable) - install the real one from python.org or:" -ForegroundColor Yellow
-    Write-Host "    winget install Python.Python.3.12" -ForegroundColor White
-    Write-Host "  - or a prior failed run left a broken .venv\ - delete it and re-run:" -ForegroundColor Yellow
-    Write-Host "    Remove-Item -Recurse -Force .venv" -ForegroundColor White
+    Write-Host "Move a partial .venv aside and rerun setup with a working installation of Python." -ForegroundColor Yellow
     exit 1
 }
 
 Write-Host "Upgrading pip..." -ForegroundColor Cyan
 & $venvPython -m pip install --upgrade pip --quiet
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Installing backend and CLI in editable mode..." -ForegroundColor Cyan
 & $venvPython -m pip install -e ./agent_core -e "./backend[dev]" -e ./cli
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # README promises `osprey` works "from any working directory" — that's only
 # true if THIS venv's Scripts dir (where pip just wrote osprey.exe) is on
@@ -66,6 +64,7 @@ if ($pathEntries -notcontains $venvScripts) {
 if (Test-Path "mcp-servers/requirements.txt") {
     Write-Host "Installing native tool-wrapper dependencies..." -ForegroundColor Cyan
     & $venvPython -m pip install -r mcp-servers/requirements.txt --quiet
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 # Operator Console (web dashboard) — optional, needs Node.js.

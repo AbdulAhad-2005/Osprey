@@ -10,7 +10,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT_DIR"
-. "$SCRIPT_DIR/lib_local_python.sh"
 
 # A venv's python lives at .venv/bin/python on Linux/macOS/WSL, but at
 # .venv/Scripts/python.exe when it was created by a native Windows Python —
@@ -29,14 +28,8 @@ else
   exit 1
 fi
 
-if local_venv_python_is_wrong "$PY"; then
-  echo "This .venv's Python doesn't match what this build's precompiled runtime needs." >&2
-  echo "Re-run the setup wizard to fix it:  bash scripts/setup.sh   (or scripts/install.sh)" >&2
-  exit 1
-fi
-
 # Distinguish "genuinely not installed yet" from "installed, but the import
-# itself failed" (e.g. a PyArmor runtime/Python mismatch) — the latter used to
+# itself failed" — the latter used to
 # get misreported as "not installed", sending people in circles reinstalling
 # something that wasn't the actual problem.
 import_err=""
