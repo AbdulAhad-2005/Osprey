@@ -233,7 +233,7 @@ class OspreyShell(App[int]):
                     except Exception:
                         pass
                 try:
-                    count = len(rt.transcript.recent(100000))
+                    count = rt.transcript.record_count
                     self.call_from_thread(
                         self.query_one(Sidebar).set_session, Text(f"{count} tool call(s)", style="cyan")
                     )

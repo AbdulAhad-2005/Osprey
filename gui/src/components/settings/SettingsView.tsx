@@ -54,7 +54,7 @@ export function SettingsView() {
       setResult({ok:false,message:"Could not read the current settings. Retry Reload before saving to avoid replacing an unknown configuration."});
     }
     if (m.status === "fulfilled") setModels(m.value);
-    if (s.status === "fulfilled") setStatus(s.value);
+    setStatus(s.status === "fulfilled" ? s.value : null);
     setBackendUp(h.status === "fulfilled" ? !!h.value.ready : false);
     setLoading(false);
   }
@@ -225,7 +225,7 @@ export function SettingsView() {
               }
             >
               <dl className="mt-3 grid grid-cols-2 gap-3">
-                <Stat label="Active model" value={status?.model || cfg?.model || "—"} mono />
+                <Stat label="Active model" value={status?.model_active ? status.model : "—"} mono />
                 <Stat label="Tools available" value={status ? String(status.tools_available) : "—"} />
                 <Stat label="Max agent turns" value={cfg ? String(cfg.max_agent_turns) : "—"} />
                 <Stat label="Temperature" value={cfg ? String(cfg.temperature) : "—"} />

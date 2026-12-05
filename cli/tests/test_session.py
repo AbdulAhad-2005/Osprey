@@ -59,6 +59,7 @@ def test_transcript_can_fall_back_to_tool_name_and_source() -> None:
 
 def test_transcript_deduplicates_replayed_tool_start_events() -> None:
     transcript = ToolTranscript()
+    assert transcript.record_count == 0
     first = transcript.start(
         {
             "tool_name": "subfinder_scan",
@@ -77,3 +78,7 @@ def test_transcript_deduplicates_replayed_tool_start_events() -> None:
 
     assert replayed.id == first.id
     assert len(transcript.recent()) == 1
+    assert transcript.record_count == 1
+
+    transcript.clear()
+    assert transcript.record_count == 0

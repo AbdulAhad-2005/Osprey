@@ -143,6 +143,10 @@ class ToolTranscript:
                 return rec
         return None
 
+    @property
+    def record_count(self) -> int:
+        return len(self._records)
+
     def recent(self, limit: int = 12) -> list[ToolRecord]:
         return self._records[-limit:]
 
