@@ -58,10 +58,19 @@ def test_implicit_binding_ip_creates_engagement():
     assert result.engagement.target == "192.0.2.44"
 
 
-def test_implicit_binding_ambiguous_asks_clarification():
+def test_implicit_binding_ambiguous_asks_clarification(monkeypatch):
+    from osprey.services import target_analysis
     from osprey.services.target_binding import resolve_engagement_for_target
 
-    result = resolve_engagement_for_target("zong")
+    def fixture_probe(domain):
+        addresses = {"example.com": "192.0.2.10", "example.net": "192.0.2.11"}
+        address = addresses.get(domain)
+        return target_analysis.TargetCandidate(
+            domain=domain, resolves=address is not None, ips=[address] if address else [],
+        )
+
+    monkeypatch.setattr(target_analysis, "_probe_dns", fixture_probe)
+    result = resolve_engagement_for_target("example")
     assert result.engagement is None
     assert result.clarification
 

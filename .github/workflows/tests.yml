@@ -41,10 +41,12 @@ jobs:
           python -m pytest -q tests/test_engagement_transfer.py tests/test_gui_settings.py
           tests/test_config_endpoint.py tests/test_health_contract.py tests/test_chat_transcript.py
           tests/test_engagement_id_scheme.py
+          tests/test_skills_and_commander.py::test_implicit_binding_ambiguous_asks_clarification
       - name: CLI settings and rendering tests
         run: >-
           python -m pytest -q cli/tests/test_session.py cli/tests/test_model_and_config_commands.py
           cli/tests/test_prompt_loop_completion_height.py cli/tests/test_investigation_event_rendering.py
+          cli/tests/test_tui_slash_menu.py
 
   gui:
     runs-on: ubuntu-latest

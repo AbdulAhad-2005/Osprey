@@ -29,6 +29,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.css.query import NoMatches
+from textual.design import ColorSystem
 from textual.widgets import Footer, Header, Input, OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 
@@ -42,6 +43,22 @@ from cli.ui.display import BRAND_ACCENT
 
 _INTERRUPTS = {"/cancel", "/pause", "/stop"}
 _EXIT_COMMANDS = {"/exit", "/quit", "/q"}
+
+# Dark surface and status colors match the web console's globals.css.
+_DARK_COLORS = ColorSystem(
+    primary=BRAND_ACCENT,
+    secondary="#38bdf8",
+    accent="#7fb0ff",
+    foreground="#e6ecf8",
+    background="#060a13",
+    surface="#0a101d",
+    panel="#0e1628",
+    boost="#151f36",
+    success="#34c78c",
+    warning="#f5b432",
+    error="#f87171",
+    dark=True,
+)
 
 # Braille-pattern spinner frames (the same idiom as npm/cargo/the classic
 # REPL's own "Thinking…" spinner, and the spirit of the GUI's spinning
@@ -94,6 +111,11 @@ class OspreyShell(App[int]):
         self._history: list[str] = []
         self._hist_idx = 0
         self._spinner_frame = 0
+
+    def get_css_variables(self) -> dict[str, str]:
+        variables = super().get_css_variables()
+        variables.update(_DARK_COLORS.generate())
+        return variables
 
     # ---- layout ---------------------------------------------------------
     def compose(self) -> ComposeResult:
@@ -364,8 +386,19 @@ class OspreyShell(App[int]):
     def on_input_submitted(self, event: Input.Submitted) -> None:
         if event.input.id != "prompt":
             return
-        self._hide_completions()
         text = event.value.strip()
+        comp = self.query_one("#completions", OptionList)
+        if (
+            comp.has_class("show")
+            and event.value == text
+            and " " not in text
+            and (text.lower() not in SLASH_COMMANDS or comp.highlighted not in (0, None))
+        ):
+            # Enter on a partial command or a moved highlight edits the input.
+            # An exact command with its default highlight submits immediately.
+            self._accept_completion()
+            return
+        self._hide_completions()
         event.input.value = ""
         if not text:
             return
@@ -400,7 +433,7 @@ class OspreyShell(App[int]):
             if matches:
                 comp.clear_options()
                 for cmd, desc in matches[:40]:
-                    comp.add_option(Option(f"[b cyan]{cmd}[/]  [dim]{desc}[/]", id=cmd))
+                    comp.add_option(Option(f"[b {BRAND_ACCENT}]{cmd}[/]  [dim]{desc}[/]", id=cmd))
                 comp.highlighted = 0
                 comp.add_class("show")
                 return
@@ -425,12 +458,7 @@ class OspreyShell(App[int]):
     def on_key(self, event: events.Key) -> None:
         comp = self.query_one("#completions", OptionList)
         showing = comp.has_class("show")
-        # Enter deliberately does NOT accept a completion here (Tab does,
-        # same as every shell) — it used to, which meant typing an
-        # already-exact command like "/model" and pressing Enter just
-        # re-filled the input with "/model " and hid the menu instead of
-        # submitting, so the operator had to press Enter a second time to
-        # actually run it. Enter must always mean "submit what's typed."
+        # Input consumes Enter and handles it in on_input_submitted.
         if showing and event.key in ("tab", "down", "up", "escape"):
             if event.key == "tab":
                 self._accept_completion()
