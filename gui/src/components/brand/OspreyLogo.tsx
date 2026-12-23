@@ -38,7 +38,7 @@ export function OspreyLogo({
   return (
     <span className={clsx("inline-flex items-center gap-2.5", className)}>
       <span
-        className="grid flex-none place-items-center rounded-[9px] bg-[#16213a] shadow-card ring-1 ring-inset ring-white/10"
+        className="brand-tile grid flex-none place-items-center rounded-[9px] shadow-card ring-1 ring-inset ring-white/10"
         style={{ width: tile, height: tile }}
       >
         <OspreyMark size={markSize} />

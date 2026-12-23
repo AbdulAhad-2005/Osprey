@@ -18,8 +18,9 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-/* Light by default; applies a saved dark choice before first paint so it never flashes. */
-const THEME_BOOT = `try{var t=localStorage.getItem("osprey-theme");if(t==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+/* Light/blue by default; applies a saved dark choice and accent hue before
+   first paint so neither ever flashes. */
+const THEME_BOOT = `try{var t=localStorage.getItem("osprey-theme");if(t==="dark")document.documentElement.classList.add("dark");var h=localStorage.getItem("osprey-hue");if(h==="red"||h==="green")document.documentElement.setAttribute("data-hue",h)}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

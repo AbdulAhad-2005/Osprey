@@ -3,7 +3,10 @@ import { clsx } from "clsx";
 /**
  * Osprey mark — a low-poly osprey in flight (raised "gull-wing" raptor
  * silhouette, head down and forward, white crown, single amber eye), faceted
- * in the brand's slate/navy palette. Adapted from the Osprey brand lockup.
+ * in the brand's hue palette (the --c-brand-wing and --c-brand-shadow
+ * variables in globals.css — hue-only, so the mark reads the same in light
+ * and dark, and recolours with the ColorSwitch control). Adapted from the
+ * Osprey brand lockup.
  * Two modes:
  *   - full  (default): the faceted, full-colour brand mark
  *   - mono           : a single-fill silhouette in `currentColor` for small
@@ -64,12 +67,12 @@ export function OspreyMark({
     >
       <defs>
         <linearGradient id="osp-wt" x1="0" y1="0" x2="0.3" y2="1">
-          <stop offset="0" stopColor="#8d9cbb" />
-          <stop offset="1" stopColor="#5a6c8c" />
+          <stop offset="0" style={{ stopColor: "rgb(var(--c-brand-wing-a))" }} />
+          <stop offset="1" style={{ stopColor: "rgb(var(--c-brand-wing-b))" }} />
         </linearGradient>
         <linearGradient id="osp-wb" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2a3a56" />
-          <stop offset="1" stopColor="#16213a" />
+          <stop offset="0" style={{ stopColor: "rgb(var(--c-brand-shadow-a))" }} />
+          <stop offset="1" style={{ stopColor: "rgb(var(--c-brand-shadow-b))" }} />
         </linearGradient>
         <linearGradient id="osp-wl" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#f1f4fa" />
@@ -98,12 +101,12 @@ export function OspreyMark({
       {/* Head (white, facing right) */}
       <path d="M86 56 L96 47 L106 57 L104 62 L90 66 Z" fill="url(#osp-wl)" />
       {/* Dark eye-stripe / crown wedge */}
-      <path d="M92 53 L104 60 L94 62 Z" fill="#1b2740" />
+      <path d="M92 53 L104 60 L94 62 Z" style={{ fill: "rgb(var(--c-brand-shadow-b))" }} />
       {/* Beak */}
-      <path d="M104 61 L117 66 L103 67 Z" fill="#0f1930" />
+      <path d="M104 61 L117 66 L103 67 Z" style={{ fill: "rgb(var(--c-brand-shadow-b))" }} />
       {/* Amber eye */}
       <circle cx="99.5" cy="59.4" r="2.1" fill="#f5a623" />
-      <circle cx="99.5" cy="59.4" r="0.8" fill="#1b2740" />
+      <circle cx="99.5" cy="59.4" r="0.8" style={{ fill: "rgb(var(--c-brand-shadow-b))" }} />
     </svg>
   );
 }

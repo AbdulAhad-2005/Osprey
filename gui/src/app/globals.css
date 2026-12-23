@@ -86,6 +86,96 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* ------------------------------------------------------------------ *
+ * Hue themes. `data-hue` on <html> (set pre-paint by layout.tsx,
+ * cycled at runtime by <ColorSwitch>) recolours the accent/signal ramp
+ * and the hero-banner gradient on top of whichever light/dark theme is
+ * active. Blue is the default and needs no override. Severity colours
+ * (sev-critical/high/.../ok/warn/danger) stay fixed across hues — they're
+ * semantic, not brand. The brand mark (logo) uses its own hue-only vars
+ * below so it reads the same in light and dark. ------------------- */
+:root[data-hue="red"] {
+  --c-accent: 220 38 38;
+  --c-accent-soft: 185 28 28;
+  --c-accent-deep: 153 27 27;
+  --c-signal: 217 119 6;
+  --c-signal-soft: 180 83 9;
+  --c-signal-deep: 120 53 15;
+}
+:root.dark[data-hue="red"] {
+  --c-accent: 248 81 73;
+  --c-accent-soft: 252 141 134;
+  --c-accent-deep: 220 60 52;
+  --c-on-accent: 10 6 6;
+  --c-signal: 251 146 60;
+  --c-signal-soft: 253 186 116;
+  --c-signal-deep: 194 65 12;
+}
+:root[data-hue="green"] {
+  --c-accent: 21 128 61;
+  --c-accent-soft: 22 101 52;
+  --c-accent-deep: 20 83 45;
+  --c-signal: 13 148 136;
+  --c-signal-soft: 15 118 110;
+  --c-signal-deep: 19 78 74;
+}
+:root.dark[data-hue="green"] {
+  --c-accent: 34 255 107;
+  --c-accent-soft: 134 255 177;
+  --c-accent-deep: 16 199 79;
+  --c-on-accent: 4 10 6;
+  --c-signal: 94 234 212;
+  --c-signal-soft: 153 246 228;
+  --c-signal-deep: 20 184 166;
+}
+
+/* Hero-banner gradient stops, per hue (same values in light/dark — the
+   banner is a fixed anchor, only its hue shifts). */
+:root,
+:root[data-hue="blue"] {
+  --c-hero-a: 10 21 48;
+  --c-hero-b: 18 40 90;
+  --c-hero-c: 27 61 134;
+  --c-hero-glow: 86 136 245;
+}
+:root[data-hue="red"] {
+  --c-hero-a: 36 10 10;
+  --c-hero-b: 86 18 18;
+  --c-hero-c: 134 27 27;
+  --c-hero-glow: 245 86 86;
+}
+:root[data-hue="green"] {
+  --c-hero-a: 6 26 14;
+  --c-hero-b: 10 60 32;
+  --c-hero-c: 22 134 61;
+  --c-hero-glow: 86 245 140;
+}
+
+/* Brand mark (OspreyMark/OspreyLogo) — hue-only, independent of
+   light/dark, so the logo reads identically on both app themes. */
+:root,
+:root[data-hue="blue"] {
+  --c-brand-tile: 22 33 58;
+  --c-brand-wing-a: 141 156 187;
+  --c-brand-wing-b: 90 108 140;
+  --c-brand-shadow-a: 42 58 86;
+  --c-brand-shadow-b: 22 33 58;
+}
+:root[data-hue="red"] {
+  --c-brand-tile: 58 20 20;
+  --c-brand-wing-a: 229 115 115;
+  --c-brand-wing-b: 183 60 60;
+  --c-brand-shadow-a: 107 34 34;
+  --c-brand-shadow-b: 58 20 20;
+}
+:root[data-hue="green"] {
+  --c-brand-tile: 10 46 26;
+  --c-brand-wing-a: 110 219 150;
+  --c-brand-wing-b: 45 158 94;
+  --c-brand-shadow-a: 20 92 53;
+  --c-brand-shadow-b: 10 46 26;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -97,7 +187,7 @@
     text-rendering: optimizeLegibility;
   }
   :root.dark body {
-    background-image: radial-gradient(760px 380px at 40% -140px, rgba(60, 120, 255, 0.2), transparent 70%);
+    background-image: radial-gradient(760px 380px at 40% -140px, rgb(var(--c-accent) / 0.2), transparent 70%);
     background-repeat: no-repeat;
   }
   ::selection {
@@ -115,11 +205,16 @@
 }
 
 @layer components {
-  /* Navy hero banner — same in both themes, a fixed brand anchor */
+  /* Hero banner — same across light/dark, recolours with data-hue */
   .hero-bg {
     background:
-      radial-gradient(820px 320px at 88% -35%, rgba(86, 136, 245, 0.55), transparent 62%),
-      linear-gradient(118deg, #0a1530 0%, #12285a 58%, #1b3d86 125%);
+      radial-gradient(820px 320px at 88% -35%, rgb(var(--c-hero-glow) / 0.55), transparent 62%),
+      linear-gradient(118deg, rgb(var(--c-hero-a)) 0%, rgb(var(--c-hero-b)) 58%, rgb(var(--c-hero-c)) 125%);
+  }
+  /* Brand-mark tile background — recolours with data-hue, identical in
+     light/dark (see OspreyMark/OspreyLogo/Rail). */
+  .brand-tile {
+    background: rgb(var(--c-brand-tile));
   }
   /* Big figures: ink in light, soft blue-white gradient in dark */
   .num {

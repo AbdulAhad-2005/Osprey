@@ -7,6 +7,7 @@ import { OspreyMark } from "@/components/brand/OspreyMark";
 import { cn } from "@/lib/cn";
 import { useWorkspace } from "./WorkspaceProvider";
 import { ThemeToggle } from "./ThemeToggle";
+import { ColorSwitch } from "./ColorSwitch";
 
 /** Slim, always-visible navigation rail. The engagement list opens as a
  *  flyout beside it (see Sidebar) so the content area keeps its width. */
@@ -22,7 +23,7 @@ export function Rail() {
       <Link
         href="/"
         title="Home"
-        className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-[#16213a] shadow-card ring-1 ring-inset ring-white/10 transition-transform hover:scale-105"
+        className="brand-tile mb-3 grid h-10 w-10 place-items-center rounded-xl shadow-card ring-1 ring-inset ring-white/10 transition-transform hover:scale-105"
       >
         <OspreyMark size={24} />
       </Link>
@@ -43,6 +44,7 @@ export function Rail() {
           backendUp == null ? "bg-ink-faint" : backendUp ? "bg-ok animate-pulse-ring" : "bg-danger",
         )}
       />
+      <ColorSwitch className="grid h-10 w-10 place-items-center rounded-xl text-ink-dim transition-colors hover:bg-ink/[0.06] hover:text-ink" />
       <ThemeToggle className="grid h-10 w-10 place-items-center rounded-xl text-ink-dim transition-colors hover:bg-ink/[0.06] hover:text-ink" />
       <RailButton title="Settings" href="/settings" active={pathname.startsWith("/settings")}>
         <Settings size={19} />
